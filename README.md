@@ -13,7 +13,7 @@
 
 ## Visão geral
 
-O ARA 421 é um publicador web que recebe um projeto `.zip`, valida sua estrutura e publica os arquivos em um repositório existente do GitHub. A publicação é feita pela API Git Database: blobs, árvore de arquivos e um único commit na branch escolhida.
+O ARA 421 é um publicador web que recebe um projeto `.zip`, valida sua estrutura e publica os arquivos no GitHub. Pode usar um repositório existente ou criar um novo diretamente pela interface. A publicação é feita pela API Git Database: blobs, árvore de arquivos e um commit com os arquivos do projeto na branch escolhida. Em um repositório totalmente vazio, o primeiro arquivo o inicializa antes do commit do projeto.
 
 <p align="center"><img src="docs/preview.svg" alt="Prévia da interface do ARA 421" width="100%" /></p>
 
@@ -24,7 +24,7 @@ O ARA 421 é um publicador web que recebe um projeto `.zip`, valida sua estrutur
 ## Recursos
 
 - **Upload simples:** arraste o ZIP ou escolha o arquivo no dispositivo.
-- **Destino explícito:** informe usuário, repositório e branch.
+- **Destino flexível:** informe usuário, repositório e branch; escolha a visibilidade e crie o repositório automaticamente quando ele ainda não existir.
 - **Commit organizado:** os arquivos são preparados em uma árvore e publicados juntos em um commit.
 - **Atualização segura:** arquivos com o mesmo caminho são substituídos; itens que não estão no ZIP permanecem no repositório.
 - **Acompanhamento:** etapas e progresso do envio aparecem na tela.
@@ -39,7 +39,9 @@ O ARA 421 é um publicador web que recebe um projeto `.zip`, valida sua estrutur
 | --- | --- |
 | Usuário | Confere se o token autenticado pertence à conta informada |
 | Personal Access Token | Autoriza leitura do repositório e escrita de conteúdo |
-| Repositório | Identifica o destino já existente |
+| Repositório | Identifica o destino existente ou o nome a ser criado |
+| Criar se ausente | Cria o destino na conta autenticada quando ele ainda não existe |
+| Visibilidade | Define se o novo repositório será privado ou público |
 | Branch | Seleciona a branch que receberá o commit |
 | Arquivo ZIP | Projeto a ser publicado, até 100 MB e 500 arquivos |
 
@@ -56,11 +58,11 @@ A aplicação não possui API própria nem banco de dados. O token fica apenas n
 
 ### Tratamento de erros
 
-Erros comuns de autenticação, acesso, branch ausente, conexão e limite de requisições são apresentados com mensagens específicas. Em um repositório sem commits, o publicador cria a árvore inicial, o commit raiz e a referência da branch selecionada.
+Erros comuns de autenticação, acesso, branch ausente, conexão e limite de requisições são apresentados com mensagens específicas. Em um repositório sem commits, o publicador inicializa o GitHub pelo endpoint de conteúdo antes de montar a árvore e publicar o restante dos arquivos. Isso trata a resposta “Git Repository is empty” da API Git Database. Para criar um repositório público, um token clássico precisa do escopo `public_repo` ou `repo`; para criar um privado, precisa de `repo`. Tokens fine-grained precisam da permissão de escrita `Administration` ou `Repository creation`. Para publicar em um destino existente, o token precisa de acesso de escrita a `Contents`.
 
 ## Limites atuais
 
-- Aceita repositórios existentes e branches já criadas; identifica repositórios realmente vazios e cria o primeiro commit e a branch selecionada.
+- Publica em repositórios existentes ou cria um novo repositório privado/público antes do envio. Em destinos vazios, cria o primeiro commit e a branch selecionada.
 - Mantém no destino os arquivos que não aparecem no ZIP.
 - Limite de 100 MB para o ZIP, 500 arquivos e 90 MB por arquivo.
 - A primeira versão usa chamadas REST no navegador e pode encontrar limites de taxa do GitHub em projetos com muitos arquivos.
@@ -91,5 +93,5 @@ ara-421/
 ```
 
 <div align="center">
-  <sub>ARA 421 · Publicação de projetos com clareza e controle.</sub>
+  <sub>ARA 421 v1.1.0 · Publicação e criação de repositórios com clareza e controle.</sub>
 </div>

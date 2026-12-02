@@ -15,7 +15,7 @@ app.innerHTML = `
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active"><span class="nav-icon">↗</span> Publicar projeto <span class="nav-arrow">›</span></button>
       <div class="side-bottom"><span class="status-dot"></span><span>API do GitHub conectada</span></div>
-      <div class="side-version">ARA 421 <span>v1.0.2</span></div>
+      <div class="side-version">ARA 421 <span>v1.1.0</span></div>
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Novo deploy</b></div><div class="secure"><span>⌑</span> CONEXÃO CRIPTOGRAFADA</div></header>
@@ -29,7 +29,11 @@ app.innerHTML = `
             <label class="field"><span>NOME DO REPOSITÓRIO</span><div class="input-wrap"><span class="prefix">⌘</span><input id="repo" placeholder="meu-projeto" /></div></label>
             <label class="field"><span>BRANCH DE DESTINO</span><div class="input-wrap"><span class="prefix">⑂</span><input id="branch" value="main" placeholder="main" /></div></label>
           </div>
-          <div class="repo-note"><span class="note-icon">i</span><span>O repositório precisa existir na conta informada. Arquivos com o mesmo caminho serão atualizados; arquivos adicionais no repositório serão mantidos.</span></div>
+          <div class="repo-options">
+            <label class="create-option"><input id="create-repo" type="checkbox" checked /><span><b>Criar o repositório se ele ainda não existir</b><small>O ARA 421 usa a conta autenticada para criar o destino automaticamente.</small></span></label>
+            <label class="visibility-field" for="repo-visibility"><span>VISIBILIDADE</span><select id="repo-visibility"><option value="private">Privado</option><option value="public">Público</option></select></label>
+          </div>
+          <div class="repo-note"><span class="note-icon">i</span><span>Arquivos com o mesmo caminho serão atualizados; arquivos adicionais no repositório serão mantidos. Para criar repositórios, o token precisa permitir administração de repositórios.</span></div>
         </section>
         <section class="card upload-card">
           <div class="card-heading"><div><span class="step">02</span><h2>Arquivo do projeto</h2></div><span class="zip-badge">ZIP</span></div>
@@ -87,7 +91,7 @@ async function gh(path, token, options = {}) {
     let reason = githubMessage || `GitHub respondeu com HTTP ${response.status}`;
     if (response.status === 401) reason = 'Token inválido ou expirado. Confira o Personal Access Token.';
     else if (response.status === 403 && /rate limit/i.test(githubMessage)) reason = 'Limite de requisições do GitHub atingido. Aguarde alguns minutos e tente novamente.';
-    else if (response.status === 403) reason = 'O token não tem permissão para publicar neste repositório. Verifique o acesso de Contents (read and write).';
+    else if (response.status === 403) reason = path === '/user/repos' ? 'O token não pode criar repositórios. Autorize a permissão de administração de repositórios e tente novamente.' : 'O token não tem permissão para publicar neste repositório. Verifique o acesso de Contents (read and write).';
     else if (response.status === 404 && path.startsWith('/repos/')) reason = 'Repositório não encontrado ou sem acesso. Confira usuário, nome do repositório e permissões do token.';
     const error = new Error(reason); error.status = response.status; error.githubMessage = githubMessage; error.requestPath = path; throw error;
   }
@@ -134,6 +138,7 @@ async function publish() {
   if (state.busy) return;
   state.busy = true; updateButton(); $('#result-link').innerHTML = ''; publishBtn.innerHTML = 'Publicando… <span class="spinner"></span>';
   const username = $('#username').value.trim().replace(/^@/, ''), repo = $('#repo').value.trim(), branch = $('#branch').value.trim(), token = tokenInput.value.trim();
+  const createIfMissing = $('#create-repo').checked;
   try {
     if (!/^[A-Za-z0-9-]{1,39}$/.test(username) || username.startsWith('-') || username.endsWith('-')) throw new Error('Informe um nome de usuário GitHub válido.');
     if (!/^[A-Za-z0-9_.-]{1,100}$/.test(repo) || repo === '.' || repo === '..') throw new Error('Informe um nome de repositório válido.');
@@ -145,7 +150,23 @@ async function publish() {
     setProgress(15, 'Conferindo usuário e repositório…', 'connect');
     const user = await gh(`/users/${encodeURIComponent(username)}`, token);
     if (user.login.toLowerCase() !== username.toLowerCase()) throw new Error(`O usuário informado não corresponde ao token (${user.login}).`);
-    const repository = await gh(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}`, token);
+    let repository;
+    try {
+      repository = await gh(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}`, token);
+    } catch (error) {
+      if (!(createIfMissing && error.status === 404)) throw error;
+      setProgress(20, `Criando o repositório ${repo}…`, 'connect');
+      try {
+        repository = await gh('/user/repos', token, { method: 'POST', body: JSON.stringify({ name: repo, private: $('#repo-visibility').value === 'private', auto_init: false }) });
+      } catch (createError) {
+        if (createError.status === 422) {
+          // A repository can become visible between the lookup and create request.
+          repository = await gh(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}`, token);
+        } else {
+          throw createError;
+        }
+      }
+    }
     if (repository.owner.login.toLowerCase() !== user.login.toLowerCase()) throw new Error('O repositório não pertence ao usuário autenticado.');
     if (repository.archived) throw new Error('Este repositório está arquivado e não aceita novos commits.');
     setProgress(25, `Preparando ${files.length} arquivos para ${user.login}/${repo}…`, 'upload');
@@ -156,9 +177,10 @@ async function publish() {
       const commit = await gh(`/repos/${username}/${repo}/git/commits/${parentSha}`, token); baseTree = commit.tree.sha;
     } catch (error) {
       const rawMessage = String(error.githubMessage || error.message);
-      const emptyRepository = repository.size === 0 && (
-        /git repository is empty/i.test(rawMessage) || error.status === 404 || error.status === 409
-      );
+      // GitHub may return an empty-repository response before repository.size
+      // reflects the empty state (and its wording varies between API versions).
+      const explicitlyEmpty = /git repository is empty|repository is empty|empty repository/i.test(rawMessage);
+      const emptyRepository = explicitlyEmpty || (repository.size === 0 && (error.status === 404 || error.status === 409));
       if (!emptyRepository) {
         if ((error.status === 404 || /not found/i.test(rawMessage)) && repository.size > 0) {
           throw new Error(`A branch “${branch}” não existe. Branch padrão do repositório: ${repository.default_branch || 'não identificada'}.`);
@@ -166,7 +188,22 @@ async function publish() {
         throw error;
       }
       refExists = false; parentSha = null; baseTree = null;
-      setProgress(26, `Repositório vazio detectado. Criando o primeiro commit em “${branch}”…`, 'upload');
+      setProgress(26, 'Repositório vazio detectado. Inicializando o GitHub com o primeiro arquivo…', 'upload');
+      // GitHub documents that Git Database endpoints return 409 for an empty
+      // repository. Initialize it through Contents API before creating blobs,
+      // trees and the final project commit.
+      const initialBranch = repository.default_branch || branch;
+      const firstFile = files[0];
+      const contentPath = firstFile.path.split('/').map(encodeURIComponent).join('/');
+      const seeded = await gh(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}/contents/${contentPath}`, token, {
+        method: 'PUT',
+        body: JSON.stringify({ message: 'Initialize repository with ARA 421', content: utf8Base64(firstFile.data), branch: initialBranch })
+      });
+      parentSha = seeded.commit.sha;
+      const initialCommit = await gh(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}/git/commits/${parentSha}`, token);
+      baseTree = initialCommit.tree.sha;
+      refExists = branch === initialBranch;
+      setProgress(28, `Repositório inicializado. Preparando ${files.length} arquivos…`, 'upload');
     }
     const entries = [];
     for (let i = 0; i < files.length; i++) {
