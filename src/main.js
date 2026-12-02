@@ -80,6 +80,12 @@ async function gh(path, token, options = {}) {
   if (!response.ok) { const reason = body.message || `GitHub respondeu com HTTP ${response.status}`; throw new Error(reason); }
   return body;
 }
+function isPotentialSecretPath(path) {
+  const basename = path.split('/').pop().toLowerCase();
+  const safeEnvExamples = new Set(['.env.example', '.env.sample', '.env.template']);
+  if (safeEnvExamples.has(basename)) return false;
+  return /^(?:\.env(?:\..+)?|secrets?\..+|credentials?\..+|id_rsa|.+\.pem)$/i.test(basename);
+}
 function safePath(name) {
   const normalized = name.replaceAll('\\', '/');
   if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.split('/').some(part => part === '..' || part === '.')) throw new Error(`Caminho inseguro no ZIP: ${name}`);
@@ -121,7 +127,7 @@ async function publish() {
     if (!branch || branch.startsWith('/') || branch.endsWith('/') || branch.includes('..') || branch.includes('\\') || branch.includes(' ')) throw new Error('Informe o nome de uma branch válida.');
     setProgress(5, 'Verificando e extraindo o arquivo ZIP…', 'validate');
     const files = await readZip(state.file);
-    const suspicious = files.filter(f => /(^|\/)(\.env(?:\.|$)|secrets?\.|credentials?\.|id_rsa$|.*\.pem$)/i.test(f.path));
+    const suspicious = files.filter(f => isPotentialSecretPath(f.path));
     if (suspicious.length && !window.confirm(`O ZIP contém possíveis arquivos secretos (${suspicious.slice(0, 4).map(f => f.path).join(', ')}). Deseja publicar mesmo assim?`)) throw new Error('Publicação cancelada para revisar arquivos potencialmente secretos.');
     setProgress(15, 'Conferindo usuário e repositório…', 'connect');
     const user = await gh(`/users/${encodeURIComponent(username)}`, token);

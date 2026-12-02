@@ -29,7 +29,7 @@ O ARA 421 é um publicador web que recebe um projeto `.zip`, valida sua estrutur
 - **Atualização segura:** arquivos com o mesmo caminho são substituídos; itens que não estão no ZIP permanecem no repositório.
 - **Acompanhamento:** etapas e progresso do envio aparecem na tela.
 - **Proteções do ZIP:** rejeita caminhos de travessia, links simbólicos, duplicados e limites acima do permitido; ignora conteúdo da pasta `.git`.
-- **Alerta de possíveis segredos:** solicita confirmação caso detecte nomes de arquivos como `.env`, certificados ou chaves privadas.
+- **Alerta de possíveis segredos:** solicita confirmação para arquivos potencialmente sensíveis como `.env`, `.env.local`, certificados ou chaves privadas. Modelos comuns (`.env.example`, `.env.sample` e `.env.template`) não bloqueiam o fluxo.
 - **Token em memória:** o token não é armazenado em `localStorage`, cookies nem enviado a um servidor do ARA 421. As chamadas autenticadas vão do navegador diretamente à API do GitHub.
 - **Interface responsiva:** experiência adaptada para desktop e celular.
 
