@@ -15,7 +15,7 @@ app.innerHTML = `
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active"><span class="nav-icon">↗</span> Publicar projeto <span class="nav-arrow">›</span></button>
       <div class="side-bottom"><span class="status-dot"></span><span>API do GitHub conectada</span></div>
-      <div class="side-version">ARA 421 <span>v1.0.0</span></div>
+      <div class="side-version">ARA 421 <span>v1.0.2</span></div>
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Novo deploy</b></div><div class="secure"><span>⌑</span> CONEXÃO CRIPTOGRAFADA</div></header>
@@ -75,9 +75,22 @@ function setProgress(percent, message, active) {
 }
 function ghHeaders(token) { return { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' }; }
 async function gh(path, token, options = {}) {
-  const response = await fetch(`${GITHUB}${path}`, { ...options, headers: { ...ghHeaders(token), ...(options.headers || {}) } });
+  let response;
+  try {
+    response = await fetch(`${GITHUB}${path}`, { ...options, headers: { ...ghHeaders(token), ...(options.headers || {}) } });
+  } catch {
+    throw new Error('Falha de conexão com o GitHub. Verifique sua internet e tente novamente.');
+  }
   let body = {}; try { body = await response.json(); } catch { /* empty response */ }
-  if (!response.ok) { const reason = body.message || `GitHub respondeu com HTTP ${response.status}`; throw new Error(reason); }
+  if (!response.ok) {
+    const githubMessage = body.message || '';
+    let reason = githubMessage || `GitHub respondeu com HTTP ${response.status}`;
+    if (response.status === 401) reason = 'Token inválido ou expirado. Confira o Personal Access Token.';
+    else if (response.status === 403 && /rate limit/i.test(githubMessage)) reason = 'Limite de requisições do GitHub atingido. Aguarde alguns minutos e tente novamente.';
+    else if (response.status === 403) reason = 'O token não tem permissão para publicar neste repositório. Verifique o acesso de Contents (read and write).';
+    else if (response.status === 404 && path.startsWith('/repos/')) reason = 'Repositório não encontrado ou sem acesso. Confira usuário, nome do repositório e permissões do token.';
+    const error = new Error(reason); error.status = response.status; error.githubMessage = githubMessage; error.requestPath = path; throw error;
+  }
   return body;
 }
 function isPotentialSecretPath(path) {
@@ -142,8 +155,18 @@ async function publish() {
       const ref = await gh(refPath, token); refExists = true; parentSha = ref.object.sha;
       const commit = await gh(`/repos/${username}/${repo}/git/commits/${parentSha}`, token); baseTree = commit.tree.sha;
     } catch (error) {
-      if (!String(error.message).includes('Not Found')) throw error;
-      if (repository.size > 0) throw new Error(`A branch ${branch} não foi encontrada. Branch padrão: ${repository.default_branch || 'não identificada'}.`);
+      const rawMessage = String(error.githubMessage || error.message);
+      const emptyRepository = repository.size === 0 && (
+        /git repository is empty/i.test(rawMessage) || error.status === 404 || error.status === 409
+      );
+      if (!emptyRepository) {
+        if ((error.status === 404 || /not found/i.test(rawMessage)) && repository.size > 0) {
+          throw new Error(`A branch “${branch}” não existe. Branch padrão do repositório: ${repository.default_branch || 'não identificada'}.`);
+        }
+        throw error;
+      }
+      refExists = false; parentSha = null; baseTree = null;
+      setProgress(26, `Repositório vazio detectado. Criando o primeiro commit em “${branch}”…`, 'upload');
     }
     const entries = [];
     for (let i = 0; i < files.length; i++) {

@@ -54,9 +54,13 @@ Navegador
 
 A aplicação não possui API própria nem banco de dados. O token fica apenas no estado da página e desaparece ao fechar ou recarregar a sessão. Use um token com acesso somente ao repositório de destino e permissão de leitura de metadados e escrita de conteúdo. O token é enviado diretamente ao GitHub para autenticação.
 
+### Tratamento de erros
+
+Erros comuns de autenticação, acesso, branch ausente, conexão e limite de requisições são apresentados com mensagens específicas. Em um repositório sem commits, o publicador cria a árvore inicial, o commit raiz e a referência da branch selecionada.
+
 ## Limites atuais
 
-- Aceita repositórios existentes e branches já criadas; em repositório vazio, cria a branch selecionada.
+- Aceita repositórios existentes e branches já criadas; identifica repositórios realmente vazios e cria o primeiro commit e a branch selecionada.
 - Mantém no destino os arquivos que não aparecem no ZIP.
 - Limite de 100 MB para o ZIP, 500 arquivos e 90 MB por arquivo.
 - A primeira versão usa chamadas REST no navegador e pode encontrar limites de taxa do GitHub em projetos com muitos arquivos.
