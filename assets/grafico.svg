@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="t d">
+<title id="t">ARA 421 Cloud Publisher — fluxo de publicação</title>
+<desc id="d">O ZIP é validado localmente com JSZip e publicado na API do GitHub como blobs, árvore e commit, com o token apenas em memória.</desc>
+<style>.t{font:700 26px Georgia,serif;fill:#eaf6df;text-anchor:middle}.s{font:15px Arial,sans-serif;fill:#b9c8b2;text-anchor:middle}.b{font:700 17px Arial,sans-serif;fill:#10160f;text-anchor:middle}.n{font:13px Arial,sans-serif;fill:#33402f;text-anchor:middle}.a{stroke:#9bcf5c;stroke-width:3;fill:none;marker-end:url(#seta)}</style>
+<defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9bcf5c"/></marker></defs>
+<rect width="960" height="440" fill="#080b10"/><rect x="18" y="18" width="924" height="404" rx="18" fill="#10161d" stroke="#9bcf5c" stroke-width="2"/>
+<text x="480" y="62" class="t">ARA 421 · Do ZIP ao repositório GitHub</text>
+<text x="480" y="90" class="s">rede explícita: navegador → api.github.com · sem servidor próprio</text>
+<g><rect x="42" y="140" width="180" height="160" rx="14" fill="#f1d35b"/><text x="132" y="182" class="b">ZIP local</text><text x="132" y="212" class="n">JSZip valida e extrai</text><text x="132" y="236" class="n">até 100 MB · 500 arquivos</text><text x="132" y="260" class="n">sem travessia nem symlink</text><text x="132" y="284" class="n">alerta de possíveis segredos</text></g>
+<path class="a" d="M232 220 H282"/>
+<g><rect x="292" y="140" width="190" height="160" rx="14" fill="#cfe8b8"/><text x="387" y="182" class="b">PAT em memória</text><text x="387" y="212" class="n">campo de senha da página</text><text x="387" y="236" class="n">sem localStorage/cookies</text><text x="387" y="260" class="n">some ao fechar/recarregar</text><text x="387" y="284" class="n">Bearer só para o GitHub</text></g>
+<path class="a" d="M492 220 H542"/>
+<g><rect x="552" y="140" width="190" height="160" rx="14" fill="#a8c8e8"/><text x="647" y="182" class="b">Git Database API</text><text x="647" y="212" class="n">blobs → árvore → commit</text><text x="647" y="236" class="n">cria o repo se ausente</text><text x="647" y="260" class="n">repo vazio é inicializado</text><text x="647" y="284" class="n">arquivos extras permanecem</text></g>
+<path class="a" d="M752 220 H796"/>
+<g><rect x="806" y="140" width="116" height="160" rx="14" fill="#9bcf5c"/><text x="864" y="182" class="b">Branch</text><text x="864" y="212" class="n">commit</text><text x="864" y="236" class="n">publicado</text><text x="864" y="260" class="n">link na tela</text></g>
+<text x="480" y="356" class="s">Vite + JavaScript · porta local 4210 · fontes do Google Fonts também são carregadas</text>
+<text x="480" y="384" class="s">use um token com o menor escopo possível, restrito ao repositório de destino</text>
+</svg>
